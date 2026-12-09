@@ -21,7 +21,7 @@ from src.formatting import money
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 ASSETS_DIR = os.path.join(os.path.dirname(__file__), "assets")
 
-# Edit this to match your own project -- see README ("point this at your own
+# Edit this to match your own project: see README ("point this at your own
 # data"). It isn't read from the CSV: STATUS_DATE is this fictional change
 # log's own reporting cutoff.
 STATUS_DATE = "2026-08-01"

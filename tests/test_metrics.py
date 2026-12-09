@@ -1,7 +1,7 @@
 """Tests for src/metrics.py: cycle/aging, cumulative impact, summary stats.
 
 Small hand-built change log, not the repo's sample CSV. Rows are chosen to
-exercise the "approved but missing a decision date" edge case explicitly --
+exercise the "approved but missing a decision date" edge case explicitly:
 that's the bug summary_stats' approval_rate_pct fix addresses.
 """
 
@@ -19,7 +19,7 @@ def _changes():
         "date_raised": pd.to_datetime([
             "2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04", "2026-01-05",
         ]),
-        # C2 is Approved but has no recorded decision date -- the data-quality
+        # C2 is Approved but has no recorded decision date: the data-quality
         # gap approval_rate_pct's fix is specifically about.
         "date_decided": pd.to_datetime([
             "2026-01-05", None, "2026-01-10", None, "2026-01-06",
@@ -40,7 +40,7 @@ def test_add_cycle_and_aging_cycle_days_for_decided_rows():
 
 
 def test_add_cycle_and_aging_approved_without_decision_date_has_no_cycle_days():
-    """C2 is Approved (not Pending) but never got a decision date -- it must
+    """C2 is Approved (not Pending) but never got a decision date, so it must
     not be silently treated as decided just because it isn't Pending."""
     out = add_cycle_and_aging(_changes(), status_date="2026-03-01")
     by_id = out.set_index("change_id")
@@ -64,7 +64,7 @@ def test_summary_stats_approval_rate_and_missing_decision_date():
     aged = add_cycle_and_aging(_changes(), status_date="2026-03-01")
     stats = summary_stats(aged)
 
-    # decided = C1, C3, C5 (3 rows). approved_decided = C1, C5 (2 rows) --
+    # decided = C1, C3, C5 (3 rows). approved_decided = C1, C5 (2 rows):
     # C2 is Approved but not "decided", so it's excluded from the numerator.
     assert stats["approved_missing_decision_date"] == 1
     assert stats["approval_rate_pct"] == pytest.approx(66.7)
