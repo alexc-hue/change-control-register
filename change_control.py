@@ -35,13 +35,30 @@ def timing_str(row, stale_marker: str = "[STALE]") -> str:
     each caller use its own formatting (plain text vs. markdown bold).
     """
     if row["status"] == "Pending":
+        if pd.isna(row["days_open"]):
+            return "open, raised date unknown"
         return f"open {int(row['days_open'])}d" + (f" {stale_marker}" if row["is_stale"] else "")
     if pd.notna(row["cycle_days"]):
         return f"decided in {int(row['cycle_days'])}d"
     return "decided in N/A"
 
 
-def print_report(changes, stats: dict) -> None:
+SUM_NOTE = "Schedule days are a sum of individual estimates, not a time impact analysis."
+
+
+def _text(value) -> str:
+    return "(blank)" if pd.isna(value) else str(value)
+
+
+def _cost(value) -> str:
+    return "n/a" if pd.isna(value) else money(value)
+
+
+def _days(value) -> str:
+    return "n/a" if pd.isna(value) else f"{value:+g}d"
+
+
+def print_report(changes, stats: dict, notes: list[str]) -> None:
     print("=" * 64)
     print("CHANGE CONTROL REPORT")
     print("=" * 64)
@@ -57,11 +74,14 @@ def print_report(changes, stats: dict) -> None:
     if stats["approved_missing_decision_date"]:
         print(f"Data quality: {stats['approved_missing_decision_date']} Approved change(s) "
               f"missing a decision date, excluded from the approval rate above")
+    for note in notes:
+        print(f"Data quality: {note}")
     print()
     print(f"Approved cost impact:     {money(stats['approved_cost_impact'])}")
     print(f"Approved schedule impact: {stats['approved_schedule_days']:+d} days")
     print(f"Pending cost exposure:    {money(stats['pending_cost_exposure'])}")
     print(f"Pending schedule exposure: {stats['pending_schedule_exposure_days']:+d} days")
+    print(SUM_NOTE)
 
     print()
     print("-" * 64)
@@ -69,9 +89,9 @@ def print_report(changes, stats: dict) -> None:
     print("-" * 64)
     for _, row in changes.iterrows():
         timing = timing_str(row, stale_marker="[STALE]")
-        print(f"  {row['change_id']:<5} {money(row['cost_impact']):>10}  "
-              f"{row['schedule_impact_days']:+3d}d  ({row['category']}, {row['status']})  "
-              f"{timing}  {row['description']}")
+        print(f"  {_text(row['change_id']):<5} {_cost(row['cost_impact']):>10}  "
+              f"{_days(row['schedule_impact_days']):>4}  ({_text(row['category'])}, {_text(row['status'])})  "
+              f"{timing}  {_text(row['description'])}")
 
 
 def chart_cumulative(cum, value_col: str, ylabel: str, title: str, filename: str) -> None:
@@ -113,14 +133,17 @@ def _cycle_time_rows(changes):
 def chart_cycle_time(changes) -> None:
     fig, ax = plt.subplots(figsize=(9, 6))
     rows = _cycle_time_rows(changes)
-    labels = (rows["change_id"] + " (" + rows["status"] + ")").tolist()
+    labels = [f"{_text(cid)} ({_text(status)})" for cid, status in zip(rows["change_id"], rows["status"])]
     values = rows["chart_days"].tolist()
     colors = [
         (chart_style.STATUS_CRITICAL if stale else chart_style.STATUS_WARNING) if status == "Pending"
         else chart_style.STATUS_GOOD
         for status, stale in zip(rows["status"], rows["is_stale"])
     ]
-    ax.barh(labels, values, color=colors)
+    # Integer positions, not labels: two changes with no ID would share one bar.
+    ax.barh(range(len(rows)), values, color=colors)
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels(labels)
     threshold_line = ax.axvline(
         metrics.STALE_PENDING_DAYS, color=chart_style.BASELINE, linestyle="--", linewidth=1,
         label=f"Stale threshold ({metrics.STALE_PENDING_DAYS}d)",
@@ -157,7 +180,7 @@ def _escape_md_cell(value) -> str:
     return text.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
 
 
-def write_report_markdown(changes, stats: dict) -> None:
+def write_report_markdown(changes, stats: dict, notes: list[str]) -> None:
     approval_rate = stats["approval_rate_pct"]
     avg_cycle = stats["avg_cycle_days"]
     lines = [
@@ -175,12 +198,17 @@ def write_report_markdown(changes, stats: dict) -> None:
             f"**Data quality:** {stats['approved_missing_decision_date']} Approved change(s) missing a "
             f"decision date, excluded from the approval rate above"
         )
+    for note in notes:
+        lines[-1] += "  "  # line break: the note goes on a line of its own
+        lines.append(f"**Data quality:** {note}")
     lines += [
         "",
         f"**Approved cost impact:** {money(stats['approved_cost_impact'])}  ",
         f"**Approved schedule impact:** {stats['approved_schedule_days']:+d} days  ",
         f"**Pending cost exposure:** {money(stats['pending_cost_exposure'])}  ",
         f"**Pending schedule exposure:** {stats['pending_schedule_exposure_days']:+d} days",
+        "",
+        f"*{SUM_NOTE}*",
         "",
         "## Change Log",
         "",
@@ -190,13 +218,13 @@ def write_report_markdown(changes, stats: dict) -> None:
     for _, row in changes.iterrows():
         timing = timing_str(row, stale_marker="**STALE**")
         lines.append(
-            f"| {row['change_id']} | {money(row['cost_impact'])} | {row['schedule_impact_days']:+d}d "
-            f"| {_escape_md_cell(row['category'])} | {row['status']} | {timing} "
+            f"| {_text(row['change_id'])} | {_cost(row['cost_impact'])} | {_days(row['schedule_impact_days'])} "
+            f"| {_escape_md_cell(row['category'])} | {_text(row['status'])} | {timing} "
             f"| {_escape_md_cell(row['description'])} |"
         )
     lines.append("")
 
-    with open(os.path.join(ASSETS_DIR, "report.md"), "w", encoding="utf-8") as f:
+    with open(os.path.join(ASSETS_DIR, "report.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines))
 
 
@@ -207,15 +235,17 @@ def main() -> None:
     changes = metrics.add_cycle_and_aging(raw, STATUS_DATE)
     cum = metrics.cumulative_impact(changes)
     stats = metrics.summary_stats(changes)
+    notes = metrics.data_notes(raw, STATUS_DATE)
 
-    print_report(changes, stats)
+    print_report(changes, stats, notes)
 
     chart_cumulative(cum, "cum_cost", "Cumulative approved cost impact ($)",
                       "Budget Creep: Cumulative Approved Cost Impact", "cumulative_cost.png")
-    chart_cumulative(cum, "cum_schedule_days", "Cumulative approved schedule impact (days)",
-                      "Schedule Creep: Cumulative Approved Schedule Impact", "cumulative_schedule.png")
+    chart_cumulative(cum, "cum_schedule_days", "Sum of approved estimates (days)",
+                      "Approved Schedule Impact: Running Sum of Individual Estimates, Not a Time Impact Analysis",
+                      "cumulative_schedule.png")
     chart_cycle_time(changes)
-    write_report_markdown(changes, stats)
+    write_report_markdown(changes, stats, notes)
 
     print()
     print("-" * 64)

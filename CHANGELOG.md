@@ -4,6 +4,33 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-23
+
+No figure changed on the sample data. A log with dates after the status date will give different
+totals.
+
+### Fixed
+
+- Changes dated after the status date counted in the report. One raised and approved in September was
+  part of the 1 August totals, and a pending one read "open -70d". A change raised later is now left
+  out, one decided later counts as pending, and the report names both.
+- A blank schedule impact, status or change ID, or a pending change with no raised date, stopped the
+  run. The run now finishes, and the report names every change whose blank affects a figure.
+- A blank cost was counted as $0 without saying so, and showed as "$nan" in the log. The report now
+  names it.
+- Change IDs that are plain numbers stopped the run.
+- `assets/report.md` is written with the same line endings on every system, so running the tool on
+  Windows no longer changes the file.
+- The README called Integrated Change Control a PMI process area. It is a process in the PMBOK Guide.
+
+### Changed
+
+- Schedule days are labelled as a sum of individual estimates, not a time impact analysis, in both
+  reports, on the chart and in the README.
+- The report names changes with a status other than Pending, Approved or Rejected. They were already
+  left out of those totals.
+- `add_cycle_and_aging` returns the log as of the status date. `as_of` and `data_notes` are new.
+
 ## [1.2.4] - 2026-12-22
 
 Documentation release: README only. No code or output changed.

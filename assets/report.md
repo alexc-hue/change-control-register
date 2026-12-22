@@ -10,6 +10,8 @@
 **Pending cost exposure:** $48,000  
 **Pending schedule exposure:** +9 days
 
+*Schedule days are a sum of individual estimates, not a time impact analysis.*
+
 ## Change Log
 
 | Change | Cost Impact | Schedule Impact | Category | Status | Timing | Description |

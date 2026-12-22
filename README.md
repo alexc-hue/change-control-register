@@ -33,9 +33,12 @@ limbo for months while cost and schedule exposure sits unresolved.
 ## Approach
 
 - Track every change with its raised date, decision date (if decided), cost
-  and schedule impact, and status (Approved / Rejected / Pending), the same
-  fields PMI's Integrated Change Control process area expects a change
-  register to carry.
+  and schedule impact, and status (Approved / Rejected / Pending). This is
+  the log side of what the PMBOK Guide calls the Perform Integrated Change
+  Control process.
+- Report the log as it stood on the status date. A change raised later is
+  left out, and one decided later still counts as pending. The report names
+  both, and any change where a blank cell affects a figure.
 - For decided changes, compute the decision cycle time (days from raised to
   decided). For pending ones, compute days open against a status date, and
   flag anything open longer than a stale threshold (30 days by default).
@@ -74,6 +77,7 @@ Approved cost impact:     $139,000
 Approved schedule impact: +38 days
 Pending cost exposure:    $48,000
 Pending schedule exposure: +9 days
+Schedule days are a sum of individual estimates, not a time impact analysis.
 ```
 
 This block is checked in CI against what the script actually prints (see `tests/test_readme_result.py`), so it can't quietly fall out of date.
@@ -109,6 +113,10 @@ would make the report less actionable, not more.
 
 - No workflow/approval-chain modeling (who approved it, at what authority
   level), just raised/decided dates and a final status.
+- The schedule impact is a plain sum of each change's own estimate. Changes
+  that overlap, or that only use up float, don't move the finish date by
+  their sum, so +38 days is not a forecast. That takes a time impact
+  analysis on the schedule itself.
 - Cumulative impact is ordered by decision date, not by when the underlying
   cost was actually incurred, appropriate for tracking baseline drift, not
   a substitute for actual cost-to-date reporting.
